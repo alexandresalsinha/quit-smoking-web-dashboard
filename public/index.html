@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quit Smoking Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="page">
+        <header class="page-header">
+            <div>
+                <h1>Quit smoking</h1>
+                <p class="meta" id="dataMeta">Loading data from Google Drive…</p>
+            </div>
+            <button id="refreshBtn" class="btn" type="button">Refresh</button>
+        </header>
+
+        <div id="errorBanner" class="error-banner" hidden></div>
+        <div id="staleBanner" class="stale-banner" hidden>
+            Google Drive is unreachable — showing the last copy that loaded.
+        </div>
+
+        <nav class="filter-row" id="filterRow" aria-label="Date range">
+            <button class="chip" data-days="7" type="button">Last 7 days</button>
+            <button class="chip" data-days="30" type="button">Last 30 days</button>
+            <button class="chip" data-days="90" type="button">Last 90 days</button>
+            <button class="chip" data-days="all" type="button">All time</button>
+        </nav>
+
+        <main id="dashboard" hidden>
+            <section class="hero-card card">
+                <p class="tile-label">Smoke-free for</p>
+                <p class="hero-value" id="heroValue">–</p>
+                <p class="meta" id="heroSub"></p>
+            </section>
+
+            <section class="kpi-row" id="kpiRow"></section>
+
+            <section class="card insights-card">
+                <h2>Insights</h2>
+                <ul id="insightsList" class="insights-list"></ul>
+            </section>
+
+            <section class="card chart-card chart-wide">
+                <h2>Daily consumption</h2>
+                <div class="chart-box tall"><canvas id="dailyChart"></canvas></div>
+                <p class="meta chart-note">Legacy entries: “joint” counts as CBD, “THC joint” as weed. The raw types stay visible in “What was smoked”.</p>
+            </section>
+
+            <section class="card chart-card chart-wide">
+                <h2>Weekly totals</h2>
+                <div class="chart-box"><canvas id="weeklyChart"></canvas></div>
+            </section>
+
+            <div class="chart-grid">
+                <section class="card chart-card">
+                    <h2>By hour of day</h2>
+                    <div class="chart-box"><canvas id="hourChart"></canvas></div>
+                </section>
+                <section class="card chart-card">
+                    <h2>By day of week</h2>
+                    <div class="chart-box"><canvas id="weekdayChart"></canvas></div>
+                </section>
+            </div>
+
+            <section class="card chart-card chart-wide">
+                <h2>What was smoked</h2>
+                <div class="chart-box"><canvas id="typeChart"></canvas></div>
+            </section>
+
+            <section class="card table-card">
+                <h2>Daily log</h2>
+                <div class="table-scroll">
+                    <table id="dailyTable">
+                        <thead><tr></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/vendor/chart.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

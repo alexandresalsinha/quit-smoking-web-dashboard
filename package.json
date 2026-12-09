@@ -1,0 +1,15 @@
+{
+  "name": "quit-smoking-web-dashboard",
+  "version": "1.0.0",
+  "description": "Express dashboard with metrics, insights and graphs over smoke-log-backup.json stored in Google Drive",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0"
+  }
+}
