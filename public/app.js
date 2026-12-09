@@ -41,7 +41,7 @@
     const state = {
         entries: [],      // [{ type, cat: 'cig'|'joint', date: Date }]
         meta: null,
-        rangeDays: '30',    // '1' | 'yesterday' | '7' | '30' | '90' | 'month' | 'all'
+        rangeDays: 'lastmonth', // '1' | 'yesterday' | 'week' | 'lastmonth' | '3months' | 'month' | 'all'
         customRange: null,  // { from: Date, to: Date } — overrides the presets when set
         activeCats: [],     // categories present anywhere in the log — stable across filters
         selectedCats: null, // Set of cat keys to show, or null = all
@@ -56,6 +56,7 @@
     const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
     const fmtDay = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     const fmtDayFull = d => d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    const fmtDayYear = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
     function fmtDuration(ms) {
         const mins = Math.max(0, Math.floor(ms / 60000));
@@ -134,6 +135,29 @@
         if (state.rangeDays === 'month') {
             return { from: new Date(today.getFullYear(), today.getMonth(), 1), to: today };
         }
+        if (state.rangeDays === 'week') {
+            // Previous calendar week, Monday through Sunday.
+            const daysSinceMonday = (today.getDay() + 6) % 7;
+            const y = today.getFullYear(), m = today.getMonth(), d = today.getDate();
+            return {
+                from: new Date(y, m, d - daysSinceMonday - 7),
+                to: new Date(y, m, d - daysSinceMonday - 1),
+            };
+        }
+        if (state.rangeDays === 'lastmonth') {
+            // Previous calendar month.
+            return {
+                from: new Date(today.getFullYear(), today.getMonth() - 1, 1),
+                to: new Date(today.getFullYear(), today.getMonth(), 0),
+            };
+        }
+        if (state.rangeDays === '3months') {
+            // The three previous calendar months.
+            return {
+                from: new Date(today.getFullYear(), today.getMonth() - 3, 1),
+                to: new Date(today.getFullYear(), today.getMonth(), 0),
+            };
+        }
         const n = Number(state.rangeDays);
         return { from: new Date(today.getTime() - (n - 1) * DAY_MS), to: today };
     }
@@ -198,11 +222,20 @@
         const scoped = entriesBetween(from, to);
         const days = dailySeries(from, to, scoped);
 
+        renderRangeLabel(from, to, days.length);
         renderHero();
         renderKpis(from, to, scoped, days);
         renderInsights(scoped, days);
         renderCharts(days, scoped);
         renderTable(days);
+    }
+
+    function renderRangeLabel(from, to, nDays) {
+        const sameDay = from.getTime() === to.getTime();
+        const text = sameDay
+            ? `Showing ${fmtDayFull(from)}`
+            : `Showing ${fmtDayYear(from)} – ${fmtDayYear(to)} (${nDays} days)`;
+        $('rangeLabel').textContent = text;
     }
 
     function renderMeta() {
@@ -697,6 +730,6 @@
         if (state.meta) renderAll();
     });
 
-    selectRange('30');
+    selectRange('lastmonth');
     loadData();
 })();

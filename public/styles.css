@@ -103,6 +103,8 @@ h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--text-seco
 
 .cat-row { margin-top: -12px; }
 
+.range-label { margin: -12px 0 20px; }
+
 .chip-dot {
     width: 8px;
     height: 8px;
