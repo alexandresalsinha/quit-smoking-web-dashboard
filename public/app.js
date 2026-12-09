@@ -41,9 +41,10 @@
     const state = {
         entries: [],      // [{ type, cat: 'cig'|'joint', date: Date }]
         meta: null,
-        rangeDays: '30',    // '7' | '30' | '90' | 'all'
+        rangeDays: '30',    // '1' | 'yesterday' | '7' | '30' | '90' | 'month' | 'all'
         customRange: null,  // { from: Date, to: Date } — overrides the presets when set
         activeCats: [],     // categories present anywhere in the log — stable across filters
+        selectedCats: null, // Set of cat keys to show, or null = all
         charts: {},
     };
 
@@ -86,6 +87,13 @@
                 date: new Date(e.createdAt),
             }));
             state.activeCats = CATS.filter(c => state.entries.some(e => e.cat === c.key));
+            // Drop selections for categories no longer in the log.
+            if (state.selectedCats) {
+                const present = new Set(state.activeCats.map(c => c.key));
+                state.selectedCats = new Set([...state.selectedCats].filter(k => present.has(k)));
+                if (!state.selectedCats.size || state.selectedCats.size === present.size) state.selectedCats = null;
+            }
+            renderCatChips();
 
             // Constrain the custom date pickers to the log's span.
             const todayStr = dayKey(new Date());
@@ -119,13 +127,25 @@
             return { from, to };
         }
         if (state.rangeDays === 'all') return { from: first, to: today };
+        if (state.rangeDays === 'yesterday') {
+            const y = new Date(today.getTime() - DAY_MS);
+            return { from: y, to: y };
+        }
+        if (state.rangeDays === 'month') {
+            return { from: new Date(today.getFullYear(), today.getMonth(), 1), to: today };
+        }
         const n = Number(state.rangeDays);
         return { from: new Date(today.getTime() - (n - 1) * DAY_MS), to: today };
     }
 
+    const catVisible = e => !state.selectedCats || state.selectedCats.has(e.cat);
+    const visibleCats = () => state.selectedCats
+        ? state.activeCats.filter(c => state.selectedCats.has(c.key))
+        : state.activeCats;
+
     function entriesBetween(from, to) {
         const end = to.getTime() + DAY_MS;
-        return state.entries.filter(e => e.date >= from && e.date.getTime() < end);
+        return state.entries.filter(e => catVisible(e) && e.date >= from && e.date.getTime() < end);
     }
 
     // Continuous per-day series from `from` to `to`, zero-filled.
@@ -194,10 +214,11 @@
     }
 
     function renderHero() {
-        const last = state.entries[state.entries.length - 1];
+        const visible = state.entries.filter(catVisible);
+        const last = visible[visible.length - 1];
         if (!last) {
             $('heroValue').textContent = '—';
-            $('heroSub').textContent = 'No entries logged yet.';
+            $('heroSub').textContent = state.selectedCats ? 'No entries for the selected categories.' : 'No entries logged yet.';
             return;
         }
         $('heroValue').textContent = fmtDuration(Date.now() - last.date.getTime());
@@ -253,7 +274,9 @@
             const prevTo = new Date(from.getTime() - DAY_MS);
             prevTotal = entriesBetween(prevFrom, prevTo).length;
         }
-        const prevLabel = `prev ${nDays} days`;
+        const prevLabel = nDays === 1
+            ? (from.getTime() === startOfDay(new Date()).getTime() ? 'yesterday' : 'the day before')
+            : `prev ${nDays} days`;
 
         const smokeFree = days.filter(d => d.total === 0).length;
         const streak = longestZeroStreak(days);
@@ -264,7 +287,7 @@
                 delta: deltaVsPrev(total, prevTotal, prevLabel),
                 sub: `${avg.toFixed(1)} per day`,
             }),
-            ...state.activeCats.map(c => tile({
+            ...visibleCats().map(c => tile({
                 label: c.key === 'cig' || c.key === 'other' ? c.label : `${c.label} joints`,
                 value: String(byCat[c.key]),
                 sub: total ? `${Math.round(byCat[c.key] / total * 100)}% of total` : undefined,
@@ -337,7 +360,7 @@
         // Mix.
         const byCat = zeroRow();
         scoped.forEach(e => byCat[e.cat]++);
-        const shares = state.activeCats
+        const shares = visibleCats()
             .map(c => ({ label: c.label.toLowerCase(), n: byCat[c.key] }))
             .filter(s => s.n > 0)
             .sort((a, b) => b.n - a.n)
@@ -426,7 +449,7 @@
         // --- Daily stacked bars (one segment per category) + 7-day average line ---
         const labels = days.map(d => fmtDay(d.date));
         const avg7 = movingAverage(days.map(d => d.total), 7);
-        const cats = state.activeCats;
+        const cats = visibleCats();
         makeChart('dailyChart', {
             data: {
                 labels,
@@ -559,7 +582,8 @@
         const table = $('dailyTable');
         const headRow = table.querySelector('thead tr');
         headRow.textContent = '';
-        const headers = ['Date', ...state.activeCats.map(c => c.key === 'cig' || c.key === 'other' ? c.label : `${c.label} joints`), 'Total'];
+        const cats = visibleCats();
+        const headers = ['Date', ...cats.map(c => c.key === 'cig' || c.key === 'other' ? c.label : `${c.label} joints`), 'Total'];
         headers.forEach((h, i) => {
             const th = document.createElement('th');
             if (i > 0) th.className = 'num';
@@ -572,7 +596,7 @@
         [...days].reverse().forEach(d => {
             const tr = document.createElement('tr');
             if (d.total === 0) tr.className = 'smoke-free';
-            const cells = [fmtDayFull(d.date), ...state.activeCats.map(c => d[c.key]), d.total];
+            const cells = [fmtDayFull(d.date), ...cats.map(c => d[c.key]), d.total];
             cells.forEach((c, i) => {
                 const td = document.createElement('td');
                 if (i > 0) td.className = 'num';
@@ -584,6 +608,46 @@
     }
 
     // ---------- wiring ----------
+
+    function renderCatChips() {
+        const row = $('catRow');
+        row.textContent = '';
+        row.hidden = state.activeCats.length < 2;
+        const mk = (label, key, dotColor) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'chip';
+            b.dataset.cat = key || 'all';
+            if (dotColor) {
+                const dot = document.createElement('span');
+                dot.className = 'chip-dot';
+                dot.style.background = dotColor;
+                b.append(dot);
+            }
+            b.append(document.createTextNode(label));
+            const selected = key ? !!(state.selectedCats && state.selectedCats.has(key)) : !state.selectedCats;
+            b.classList.toggle('selected', selected);
+            row.append(b);
+        };
+        mk('All', null);
+        state.activeCats.forEach(c => mk(c.label, c.key, css(c.cssVar)));
+    }
+
+    $('catRow').addEventListener('click', e => {
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        const key = chip.dataset.cat;
+        if (key === 'all') {
+            state.selectedCats = null;
+        } else {
+            const sel = new Set(state.selectedCats || []);
+            sel.has(key) ? sel.delete(key) : sel.add(key);
+            // Nothing selected, or everything selected → same as "All".
+            state.selectedCats = sel.size && sel.size < state.activeCats.length ? sel : null;
+        }
+        renderCatChips();
+        if (state.meta) renderAll();
+    });
 
     function selectRange(days) {
         state.rangeDays = days;
