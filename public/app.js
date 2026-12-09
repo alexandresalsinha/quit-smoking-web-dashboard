@@ -41,8 +41,9 @@
     const state = {
         entries: [],      // [{ type, cat: 'cig'|'joint', date: Date }]
         meta: null,
-        rangeDays: '30',  // '7' | '30' | '90' | 'all'
-        activeCats: [],   // categories present anywhere in the log — stable across filters
+        rangeDays: '30',    // '7' | '30' | '90' | 'all'
+        customRange: null,  // { from: Date, to: Date } — overrides the presets when set
+        activeCats: [],     // categories present anywhere in the log — stable across filters
         charts: {},
     };
 
@@ -86,6 +87,14 @@
             }));
             state.activeCats = CATS.filter(c => state.entries.some(e => e.cat === c.key));
 
+            // Constrain the custom date pickers to the log's span.
+            const todayStr = dayKey(new Date());
+            ['fromDate', 'toDate'].forEach(id => {
+                const el = $(id);
+                if (state.entries.length) el.min = dayKey(state.entries[0].date);
+                el.max = todayStr;
+            });
+
             $('errorBanner').hidden = true;
             $('staleBanner').hidden = !body.stale;
             main.hidden = false;
@@ -103,10 +112,15 @@
     function rangeBounds() {
         const today = startOfDay(new Date());
         const first = state.entries.length ? startOfDay(state.entries[0].date) : today;
+        if (state.customRange) {
+            let { from, to } = state.customRange;
+            if (from > to) [from, to] = [to, from];
+            if (to > today) to = today;
+            return { from, to };
+        }
         if (state.rangeDays === 'all') return { from: first, to: today };
         const n = Number(state.rangeDays);
-        const from = new Date(today.getTime() - (n - 1) * DAY_MS);
-        return { from: from < first && state.entries.length ? from : from, to: today };
+        return { from: new Date(today.getTime() - (n - 1) * DAY_MS), to: today };
     }
 
     function entriesBetween(from, to) {
@@ -232,9 +246,9 @@
         const nDays = days.length;
         const avg = nDays ? total / nDays : 0;
 
-        // Previous window of the same length, for presets only.
+        // Previous window of the same length (not meaningful for "all time").
         let prevTotal = null;
-        if (state.rangeDays !== 'all') {
+        if (state.customRange || state.rangeDays !== 'all') {
             const prevFrom = new Date(from.getTime() - nDays * DAY_MS);
             const prevTo = new Date(from.getTime() - DAY_MS);
             prevTotal = entriesBetween(prevFrom, prevTo).length;
@@ -573,14 +587,43 @@
 
     function selectRange(days) {
         state.rangeDays = days;
+        state.customRange = null;
+        $('fromDate').value = '';
+        $('toDate').value = '';
+        $('clearRange').hidden = true;
         document.querySelectorAll('#filterRow .chip').forEach(c =>
             c.classList.toggle('selected', c.dataset.days === days));
         if (state.meta) renderAll();
     }
 
+    const parseInputDate = v => {
+        const [y, m, d] = v.split('-').map(Number);
+        return new Date(y, m - 1, d);
+    };
+
+    function onCustomRangeChange() {
+        const f = $('fromDate').value;
+        const t = $('toDate').value;
+        if (!f && !t) { selectRange(state.rangeDays); return; }
+        const today = startOfDay(new Date());
+        const first = state.entries.length ? startOfDay(state.entries[0].date) : today;
+        state.customRange = {
+            from: f ? parseInputDate(f) : first,
+            to: t ? parseInputDate(t) : today,
+        };
+        document.querySelectorAll('#filterRow .chip').forEach(c => c.classList.remove('selected'));
+        $('clearRange').hidden = false;
+        if (state.meta) renderAll();
+    }
+
+    $('fromDate').addEventListener('change', onCustomRangeChange);
+    $('toDate').addEventListener('change', onCustomRangeChange);
+
     $('filterRow').addEventListener('click', e => {
         const chip = e.target.closest('.chip');
-        if (chip) selectRange(chip.dataset.days);
+        if (!chip) return;
+        if (chip.id === 'clearRange') selectRange(state.rangeDays);
+        else if (chip.dataset.days) selectRange(chip.dataset.days);
     });
 
     $('refreshBtn').addEventListener('click', () => loadData(true));

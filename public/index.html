@@ -26,6 +26,10 @@
             <button class="chip" data-days="30" type="button">Last 30 days</button>
             <button class="chip" data-days="90" type="button">Last 90 days</button>
             <button class="chip" data-days="all" type="button">All time</button>
+            <span class="range-sep" aria-hidden="true"></span>
+            <label class="range-field">From <input type="date" id="fromDate"></label>
+            <label class="range-field">To <input type="date" id="toDate"></label>
+            <button class="chip" id="clearRange" type="button" hidden>Clear</button>
         </nav>
 
         <main id="dashboard" hidden>
